@@ -71,6 +71,7 @@ def features(d, nifty):
     f["mkt_roc63"] = nx["roc63"].values
     f["rs63"] = f["roc63"] - f["mkt_roc63"]
     f["uptrend"] = (c > f["sma200"]) & (f["sma50"] > f["sma200"]) & (f["ema20"] > f["sma50"])
+    f["uptrend3"] = f["uptrend"] & (f["sma100"] > f["sma200"])   # rule 3, VCP system only
     return f
 
 
@@ -196,7 +197,7 @@ def s_vcp(f):
     r10 = shift(pd.Series(f["h"]).rolling(10).max().values) - shift(pd.Series(f["l"]).rolling(10).min().values)
     near = X(f["c"] >= 0.92 * f["hh252"])
     hh10 = shift(pd.Series(f["h"]).rolling(10).max().values)
-    return X(r10 < 1.8 * f["atr"] * 2) & near & X(f["c"] > hh10) & f["uptrend"] & X(f["v"] > 1.3 * f["vavg"]), \
+    return X(r10 < 1.8 * f["atr"] * 2) & near & X(f["c"] > hh10) & f["uptrend3"] & X(f["v"] > 1.3 * f["vavg"]), \
         shift(pd.Series(f["l"]).rolling(10).min().values) - 0.3 * f["atr"]
 
 

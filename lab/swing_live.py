@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 
 from sm import market as M
+from sx import universe as U
+from . import research as R
 from . import bars as B
 from . import swing as S
 from . import swing_pf as P
@@ -15,7 +17,8 @@ CAND = {"strat": "VCP tightening break", "exit": "rr3_40", "k": 10,
         "label": "VCP tightening break · Nifty above 200-DMA · 3R / 40 days",
         "rules": ["Universe: Nifty 500 + F&O stocks, delivery (CNC), longs only",
                   "Market filter: buy only while Nifty closes above its 200-day average",
-                  "Stock trend: close > 200 SMA, 50 SMA > 200 SMA, 20 EMA > 50 SMA",
+                  "Stock trend: close > 200 SMA, 50 SMA > 200 SMA, 20 EMA > 50 SMA, 100 SMA > 200 SMA",
+                  "Valuation (live lists only, not backtested): PEG < 1, i.e. P/E ÷ year-on-year profit growth %",
                   "Setup: within 8% of the 52-week high, the last 10 days' range under 3.6 × ATR (tightening)",
                   "Trigger: close above the 10-day high on volume ≥ 1.3 × the 50-day average; buy next day's open",
                   "Stop: under the 10-day low (−0.3 ATR); target 3 × risk; exit after 40 trading days at the latest",
@@ -40,6 +43,33 @@ def _load(sym):
     return d[~d.index.duplicated(keep="last")]
 
 
+def peg(sym):
+    """P/E divided by year-on-year profit growth (%) over the recent quarters NSE reports. None if unknown
+    or if P/E or growth is not positive."""
+    try:
+        pe = U.quote(sym).get("pe")
+        fin = R.quarters(sym)
+        by = {x["date"][:7]: x["profit"] for x in fin}
+        pairs = [(x["profit"], by.get(str((pd.Timestamp(x["date"]) - pd.DateOffset(years=1)).date())[:7])) for x in fin[-4:]]
+        pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
+        now, then = sum(a for a, _ in pairs), sum(b for _, b in pairs)
+        if not pe or pe <= 0 or then <= 0 or now <= then:
+            return None
+        return round(float(pe) / ((now / then - 1) * 100), 2)
+    except Exception:
+        return None
+
+
+def peg_filter(rows, log=print):
+    out = []
+    for x in rows:
+        v = peg(x["sym"])
+        if v is not None and v < 1:
+            out.append({**x, "peg": v})
+    log(f"PEG < 1: kept {len(out)} of {len(rows)}")
+    return out
+
+
 def setup_state(f):
     """Where the latest close stands in the VCP setup: forming (tight near highs, waiting for the trigger),
     triggered (fired at this close), or nothing."""
@@ -48,7 +78,7 @@ def setup_state(f):
     hh10, ll10 = float(h[i - 9:i + 1].max()), float(l[i - 9:i + 1].min())
     tight = (hh10 - ll10) < 3.6 * atr[i]
     near = c[i] >= 0.92 * f["hh252"][i] if np.isfinite(f["hh252"][i]) else False
-    trend = bool(f["uptrend"][i])
+    trend = bool(f["uptrend3"][i])
     base = {"close": round(float(c[i]), 2), "atr_pct": round(float(atr[i] / c[i] * 100), 2), "rs63": round(float(f["rs63"][i]), 1) if np.isfinite(f["rs63"][i]) else None,
             "from_high": round(float((c[i] / f["hh252"][i] - 1) * 100), 1) if np.isfinite(f["hh252"][i]) else None, "trend": trend, "tight": bool(tight), "near_high": bool(near),
             "mkt_up": bool(f["mkt_up"][i])}
@@ -133,6 +163,7 @@ def scan(log=print):
         st = r.get("state") or {}
         if st.get("state") == "FORMING":
             forming.append({**st, "sym": s})
+    sig, forming = peg_filter(sig, log), peg_filter(forming, log)
     n = nifty.dropna()
     up = bool(n.c.iloc[-1] > n.sma200.iloc[-1])
     STATE["live"] = {"time": int(time.time()), "nifty": round(float(n.c.iloc[-1]), 1), "nifty_200": round(float(n.sma200.iloc[-1]), 1),
