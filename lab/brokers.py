@@ -1,4 +1,4 @@
-"""The brokers Market Lab can take live prices from: how to log in, how to ask for prices, how to read the answer.
+"""The brokers Marketflow can take live prices from: how to log in, how to ask for prices, how to read the answer.
 
 Every broker is one small class. Market data only: nothing in this file can place, change or cancel an order.
 Login addresses and price formats follow each broker's own public API documentation (linked in `docs`).
@@ -6,7 +6,7 @@ Login addresses and price formats follow each broker's own public API documentat
   kind "ws"    one live connection, the broker pushes every change
   kind "rest"  the broker is asked again and again, as fast as its limits allow
 
-  daily False  Market Lab logs in by itself every day (with your TOTP secret or a long-lived token)
+  daily False  Marketflow logs in by itself every day (with your TOTP secret or a long-lived token)
   daily True   the broker insists that you log in on its own website once a day; the page gives you the button"""
 import base64
 import csv
@@ -26,7 +26,7 @@ import urllib.request
 from sm import market as M
 
 DIR = M.DATA / "brokers"
-PORT = int(os.environ.get("MARKETLAB_PORT", "8810"))
+PORT = int(os.environ.get("MARKETFLOW_PORT", "8810"))
 INDICES = ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX")
 NSE_INDEX_TOKENS = {"NIFTY": "26000", "BANKNIFTY": "26009", "FINNIFTY": "26037", "MIDCPNIFTY": "26074"}
 qs = urllib.parse.quote
@@ -62,7 +62,7 @@ def _message(body):
 
 def call(who, url, headers=None, body=None, form=None, text=None, timeout=20):
     """One HTTPS request, JSON back. Raises Refused / ValueError with a sentence the user can act on."""
-    h = {"Accept": "application/json", "User-Agent": "MarketLab/3", **(headers or {})}
+    h = {"Accept": "application/json", "User-Agent": "Marketflow/3", **(headers or {})}
     data = None
     if body is not None:
         data = json.dumps(body).encode(); h.setdefault("Content-Type", "application/json")
@@ -121,7 +121,7 @@ def nse_list():
     f = DIR / "nse.json"
     if not f.exists() or time.time() - f.stat().st_mtime > 20 * 3600:
         d = {}
-        ua = {"User-Agent": "MarketLab/3"}
+        ua = {"User-Agent": "Marketflow/3"}
         try:
             raw = urllib.request.urlopen(urllib.request.Request("https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz", headers=ua), timeout=60).read()
             for x in json.loads(gzip.decompress(raw)):
@@ -218,11 +218,11 @@ def a(url, text=None):
     return f'<a href="{url}" target="_blank" rel="noopener">{text or urllib.parse.urlparse(url).netloc}</a>'
 
 
-TEST = ("Paste and test", "Paste the values in the boxes below and press <b>Test &amp; save</b>. Market Lab logs in once to check them; only if that works are they saved.")
+TEST = ("Paste and test", "Paste the values in the boxes below and press <b>Test &amp; save</b>. Marketflow logs in once to check them; only if that works are they saved.")
 
 
 def DAILY(b):
-    return ("Paste, save, log in", f"Paste the two values below and press <b>Save &amp; log in</b>. {b}'s own login page opens; log in there. You come back to Market Lab and the prices start. "
+    return ("Paste, save, log in", f"Paste the two values below and press <b>Save &amp; log in</b>. {b}'s own login page opens; log in there. You come back to Marketflow and the prices start. "
             f"{b} asks for this login <b>once every day</b>: just press the blue <b>Log in</b> button at the top.")
 
 
@@ -282,7 +282,7 @@ class Angel(Broker):
     def subscribe(self, ws, w):
         bse = [t for s, t in w.items() if s == "SENSEX"]
         lst = [{"exchangeType": 1, "tokens": [t for s, t in w.items() if s != "SENSEX"]}] + ([{"exchangeType": 3, "tokens": bse}] if bse else [])
-        ws.send(json.dumps({"correlationID": "marketlab01", "action": 1, "params": {"mode": 2, "tokenList": lst}}))
+        ws.send(json.dumps({"correlationID": "marketflow01", "action": 1, "params": {"mode": 2, "tokenList": lst}}))
 
     def parse(self, msg):
         p = None if isinstance(msg, str) else _smart_packet(msg)
@@ -475,7 +475,7 @@ class Groww(Broker):
         ("Subscribe to the API", f"Open {a('https://groww.in/trade-api', 'groww.in/trade-api')}, log in and take the Trading API subscription (₹499 a month + tax)."),
         ("Open the API keys page", f"Go to {a('https://groww.in/trade-api/api-keys', 'groww.in/trade-api/api-keys')}. In the app you reach it through Profile → Settings → <b>Trading APIs</b>."),
         ("Generate a TOTP token", "Press the small arrow beside <b>Generate API key</b> and choose <b>Generate TOTP token</b>. Type any name and press Continue."),
-        ("Copy both values", "Copy the <b>TOTP token</b> and the <b>Secret</b>. With this pair Market Lab can log in by itself every day."),
+        ("Copy both values", "Copy the <b>TOTP token</b> and the <b>Secret</b>. With this pair Marketflow can log in by itself every day."),
         TEST)
 
     def login(self, k):
@@ -754,7 +754,7 @@ class MStock(Broker):
         ws.send("LOGIN:" + s["jwt"])
         time.sleep(1)
         lst = [{"exchangeType": 1, "tokens": [t for x, t in w.items() if x != "SENSEX"]}, {"exchangeType": 3, "tokens": [w["SENSEX"]]}]
-        ws.send(json.dumps({"correlationID": "marketlab01", "action": 1, "params": {"mode": 2, "tokenList": lst}}))
+        ws.send(json.dumps({"correlationID": "marketflow01", "action": 1, "params": {"mode": 2, "tokenList": lst}}))
         return True
 
     def key(self, sym, v):
