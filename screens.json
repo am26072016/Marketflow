@@ -1,0 +1,8 @@
+{
+  "max_pe": 25,
+  "max_debt_equity": 0.5,
+  "min_promoter": 50,
+  "block_deal_days": 30,
+  "big_investors": ["rekha jhunjhunwala", "radhakishan damani", "ashish kacholia", "vijay kedia",
+                    "mukul agrawal", "dolly khanna", "sunil singhania", "abakkus"]
+}

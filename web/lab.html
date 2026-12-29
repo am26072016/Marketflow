@@ -127,6 +127,24 @@ table.lb{width:100%;border-collapse:collapse;font-size:11.5px}
 
   <div class="find" id="swrob"></div>
   <div class="note" id="foot"></div>
+<section id="scr" style="margin-top:28px"></section>
+<script>
+fetch("/api/lab/screens").then(r => r.json()).then(d => {
+  const e = s => String(s).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+  const card = x => {
+    if (!x.close) return "";
+    const all = [...x.close, ...x.sma50, ...x.sma200], lo = Math.min(...all), hi = Math.max(...all);
+    const line = (a, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${a.map((v, i) => `${(i / (a.length - 1) * 300).toFixed(1)},${(95 - (v - lo) / (hi - lo || 1) * 90).toFixed(1)}`).join(" ")}"/>`;
+    return `<div style="border:1px solid #8884;border-radius:10px;padding:12px"><b>${e(x.sym)}</b> · ₹${x.close.at(-1)} · PEG ${x.peg}
+      <svg viewBox="0 0 300 100" style="width:100%;display:block">${line(x.sma200, "#e0803a", 1.5)}${line(x.sma50, "#3a86e0", 1.5)}${line(x.close, "#2e9e5b", 2)}</svg>
+      <small>${e(x.why)}</small></div>`;
+  };
+  const list = (t, rows) => `<h2>${t} (${rows.length})</h2>` + (rows.length ? `<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${rows.map(card).join("")}</div>` : "<p>No stocks.</p>");
+  document.getElementById("scr").innerHTML = d.error ? `<p>Extra screens ${e(d.error)}</p>` :
+    list("Screen A: ownership up, debt down", d.a) + list("Screen B: block deal + strong fundamentals", d.b)
+    + `<p><small>Green: price. Blue: 50 SMA. Orange: 200 SMA. About one year. Both screens require the trend rule and PEG &lt; 1.</small></p><p>Current data as of ${e(d.run)}, not backtested. ${d.notes.map(e).join(" ")}</p>`;
+});
+</script>
 </main>
 <script>
 const $ = id => document.getElementById(id);

@@ -521,6 +521,9 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json(SW.trades_for(sym, q.get("strat") or None, q.get("exit") or None))
                 if q.get("tf") == "1d":
                     return self.send_json({"trades": [], "note": "Index: the intraday system runs on the 5m chart."})
+            if u.path == "/api/lab/screens":
+                p = M.DATA / "screens.json"
+                return self.send_json(json.loads(p.read_text()) if p.exists() else {"error": "not run yet: python -m lab.screens"})
             if u.path == "/api/lab/swing":
                 return self.send_json(SW.summary())
             if u.path == "/api/lab/trades":
